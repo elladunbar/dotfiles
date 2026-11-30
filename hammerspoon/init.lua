@@ -35,42 +35,43 @@ PaperWM.swipe_fingers = 3
 PaperWM.swipe_gain = 2.0
 PaperWM:start()
 
--- Orion registers with macOS under pid -1, so hs.window.filter (and therefore
--- PaperWM) never sees its windows. Watch Orion's real processes through the
--- accessibility API and forward their window events to PaperWM instead.
-Orion = { observers = {}, windows = {} }
+-- Some apps register with macOS under pid -1, so hs.window.filter (and
+-- therefore PaperWM) never sees their windows. Watch their real processes
+-- through the accessibility API and forward their window events to PaperWM.
+-- To cover another app, add the name of its main process to `apps`.
+Pidless = { apps = { "Orion", "Discord" }, observers = {}, windows = {} }
 
-function Orion.handle(window, event)
+function Pidless.handle(window, event)
 	PaperWM.events.windowEventHandler(window, event, PaperWM)
 end
 
-function Orion.track(pid, element)
+function Pidless.track(pid, element)
 	local window = element and element:asHSWindow()
-	-- skip helper windows like the 1x1 "Orion Preview", which PaperWM won't tile
-	if not window or not window:isStandard() or not window:isMaximizable() or Orion.windows[window:id()] then
+	-- skip helper windows like Orion's 1x1 "Orion Preview", which PaperWM won't tile
+	if not window or not window:isStandard() or not window:isMaximizable() or Pidless.windows[window:id()] then
 		return
 	end
-	Orion.windows[window:id()] = { pid = pid, window = window, element = element }
-	Orion.handle(window, "windowVisible")
+	Pidless.windows[window:id()] = { pid = pid, window = window, element = element }
+	Pidless.handle(window, "windowVisible")
 end
 
-function Orion.untrack(id)
-	local tracked = Orion.windows[id]
+function Pidless.untrack(id)
+	local tracked = Pidless.windows[id]
 	if tracked then
-		Orion.windows[id] = nil
-		Orion.handle(tracked.window, "windowNotVisible")
+		Pidless.windows[id] = nil
+		Pidless.handle(tracked.window, "windowNotVisible")
 	end
 end
 
-function Orion.focus(element)
+function Pidless.focus(element)
 	local window = element and element:asHSWindow()
-	if window and Orion.windows[window:id()] then
-		Orion.handle(window, "windowFocused")
+	if window and Pidless.windows[window:id()] then
+		Pidless.handle(window, "windowFocused")
 	end
 end
 
-function Orion.watch(pid)
-	if Orion.observers[pid] then
+function Pidless.watch(name, pid)
+	if Pidless.observers[pid] then
 		return
 	end
 	local app = hs.axuielement.applicationElementForPID(pid)
@@ -80,14 +81,14 @@ function Orion.watch(pid)
 	local observer = hs.axuielement.observer.new(pid)
 	observer:callback(function(_, element, notification)
 		if notification == "AXWindowCreated" or notification == "AXWindowDeminiaturized" then
-			Orion.track(pid, element)
+			Pidless.track(pid, element)
 		elseif notification == "AXFocusedWindowChanged" then
-			Orion.focus(element)
+			Pidless.focus(element)
 		elseif notification == "AXUIElementDestroyed" or notification == "AXWindowMiniaturized" then
 			-- destroyed elements can't be queried, so drop every window that went away
-			for id, tracked in pairs(Orion.windows) do
+			for id, tracked in pairs(Pidless.windows) do
 				if tracked.pid == pid and (not tracked.element:isValid() or tracked.window:isMinimized()) then
-					Orion.untrack(id)
+					Pidless.untrack(id)
 				end
 			end
 		end
@@ -98,28 +99,29 @@ function Orion.watch(pid)
 	observer:addWatcher(app, "AXWindowMiniaturized")
 	observer:addWatcher(app, "AXWindowDeminiaturized")
 	observer:start()
-	Orion.observers[pid] = observer
+	Pidless.observers[pid] = { name = name, observer = observer }
 
 	for _, element in ipairs(app:attributeValue("AXWindows") or {}) do
-		Orion.track(pid, element)
+		Pidless.track(pid, element)
 	end
 end
 
-function Orion.scan()
+-- start watching new processes of the named app and drop ones that have exited
+function Pidless.scan(name)
 	local running = {}
-	local output = hs.execute("/usr/bin/pgrep -x Orion") or ""
+	local output = hs.execute("/usr/bin/pgrep -x '" .. name .. "'") or ""
 	for pid in output:gmatch("%d+") do
 		pid = tonumber(pid)
 		running[pid] = true
-		Orion.watch(pid)
+		Pidless.watch(name, pid)
 	end
-	for pid, observer in pairs(Orion.observers) do
-		if not running[pid] then
-			observer:stop()
-			Orion.observers[pid] = nil
-			for id, tracked in pairs(Orion.windows) do
+	for pid, watched in pairs(Pidless.observers) do
+		if watched.name == name and not running[pid] then
+			watched.observer:stop()
+			Pidless.observers[pid] = nil
+			for id, tracked in pairs(Pidless.windows) do
 				if tracked.pid == pid then
-					Orion.untrack(id)
+					Pidless.untrack(id)
 				end
 			end
 		end
@@ -127,11 +129,11 @@ function Orion.scan()
 end
 
 -- hs.window:focus() and hs.window.focusedWindow() also go through the pid -1
--- application, so route them through Orion's real process instead
+-- application, so route them through the app's real process instead
 local window_mt = hs.getObjectMetatable("hs.window")
 local focus = window_mt.focus
 function window_mt.focus(window)
-	local tracked = Orion.windows[window:id()]
+	local tracked = Pidless.windows[window:id()]
 	if not tracked then
 		return focus(window)
 	end
@@ -142,7 +144,7 @@ end
 
 local focusedWindow = hs.window.focusedWindow
 function hs.window.focusedWindow()
-	for pid in pairs(Orion.observers) do
+	for pid in pairs(Pidless.observers) do
 		local app = hs.axuielement.applicationElementForPID(pid)
 		if app and app:attributeValue("AXFrontmost") then
 			local element = app:attributeValue("AXFocusedWindow")
@@ -155,23 +157,34 @@ function hs.window.focusedWindow()
 	return focusedWindow()
 end
 
-Orion.app_watcher = hs.application.watcher.new(function(name, event)
-	if name ~= "Orion" then
+local watched_apps = {}
+for _, name in ipairs(Pidless.apps) do
+	watched_apps[name] = true
+end
+
+Pidless.app_watcher = hs.application.watcher.new(function(name, event)
+	if not watched_apps[name] then
 		return
 	end
 	if event == hs.application.watcher.launched or event == hs.application.watcher.terminated then
 		-- give the new process time to create its first window
-		hs.timer.doAfter(1, Orion.scan)
+		hs.timer.doAfter(1, function()
+			Pidless.scan(name)
+		end)
 	elseif event == hs.application.watcher.activated then
-		Orion.scan()
-		for pid in pairs(Orion.observers) do
-			local app = hs.axuielement.applicationElementForPID(pid)
-			Orion.focus(app and app:attributeValue("AXFocusedWindow"))
+		Pidless.scan(name)
+		for pid, watched in pairs(Pidless.observers) do
+			if watched.name == name then
+				local app = hs.axuielement.applicationElementForPID(pid)
+				Pidless.focus(app and app:attributeValue("AXFocusedWindow"))
+			end
 		end
 	end
 end)
-Orion.app_watcher:start()
-Orion.scan()
+Pidless.app_watcher:start()
+for _, name in ipairs(Pidless.apps) do
+	Pidless.scan(name)
+end
 
 -- other window management hotkeys
 for i = 1, 9 do
