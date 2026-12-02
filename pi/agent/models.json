@@ -41,6 +41,11 @@
                     "id": "unsloth/Qwen3.5-9B",
                     "contextWindow": 32768,
                     "maxTokens": 32768
+                },
+                {
+                    "id": "unsloth/gemma-4-E4B",
+                    "contextWindow": 32768,
+                    "maxTokens": 32768
                 }
             ]
         },
@@ -50,12 +55,7 @@
             "apiKey": "llama.cpp",
             "models": [
                 {
-                    "id": "prism-ml/Bonsai-2-27B",
-                    "contextWindow": 32768,
-                    "maxTokens": 32768
-                },
-                {
-                    "id": "unsloth/Qwen3.5-2B",
+                    "id": "prism-ml/Bonsai-2.5-27B",
                     "contextWindow": 32768,
                     "maxTokens": 32768
                 },
@@ -68,6 +68,11 @@
                     "id": "unsloth/Qwen3.5-9B",
                     "contextWindow": 16384,
                     "maxTokens": 16384
+                },
+                {
+                    "id": "unsloth/gemma-4-E4B",
+                    "contextWindow": 32768,
+                    "maxTokens": 32768
                 }
             ]
         }
