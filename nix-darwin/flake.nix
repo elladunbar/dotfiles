@@ -386,6 +386,7 @@
                 "--host" "dogwood.nodes.elladunbar.com"
                 "--port" "5678"
                 "--ui-mcp-proxy"
+                "--allow-unauthenticated-tools"
                 "--n-gpu-layers" "all"
                 "--flash-attn" "on"
                 "--load-mode" "none"
