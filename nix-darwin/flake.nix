@@ -440,6 +440,8 @@
         PermitRootLogin no
         PasswordAuthentication no
         KbdInteractiveAuthentication no
+        # Lets SSH logins (e.g. Rex on iOS) find the same Rex server socket as the GUI.
+        SetEnv XDG_RUNTIME_DIR=/var/folders/0k/frj658wx4tb7qqlsgzjz5dlh0000gp/T/
       '';
       system.defaults.CustomUserPreferences = {
         "com.apple.desktopservices" = {
