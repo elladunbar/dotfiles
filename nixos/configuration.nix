@@ -197,11 +197,13 @@ in
       PermitRootLogin = "no";
       PasswordAuthentication = false;
       X11Forwarding = true;
-      # post-quantum hybrid key exchange only
+      # pq hybrids first; curve25519 for clients without pq
       KexAlgorithms = [
         "mlkem768x25519-sha256"
         "sntrup761x25519-sha512"
         "sntrup761x25519-sha512@openssh.com"
+        "curve25519-sha256"
+        "curve25519-sha256@libssh.org"
       ];
     };
   };
