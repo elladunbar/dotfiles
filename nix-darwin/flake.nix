@@ -283,6 +283,7 @@
           "prismlauncher"
           "raycast"
           "readest"
+          "rex-app"
           "sioyek"
           "spotify"
           "steam"
