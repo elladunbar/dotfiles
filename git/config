@@ -24,7 +24,6 @@
 [commit]
     verbose = true
 [core]
-    fsmonitor = true
     pager = bat --style 'plain'
     untrackedCache = true
 [diff]
