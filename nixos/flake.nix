@@ -18,6 +18,10 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
   outputs =
     {
@@ -26,6 +30,7 @@
       home-manager,
       nix-claude-code,
       sops-nix,
+      rex,
       ...
     }:
     let
@@ -48,6 +53,7 @@
             home-manager.backupFileExtension = "bak";
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
+            home-manager.sharedModules = [ rex.homeManagerModules.default ];
             home-manager.users.ella = import ./home.nix;
           }
           sops-nix.nixosModules.sops

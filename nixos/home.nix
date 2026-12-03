@@ -75,6 +75,17 @@ in
       HISTTIMEFORMAT = "%Y-%m-%d %H:%M:%S ";
     };
     initExtra = "set -o vi";
+    # ~/.profile is also what the login dash reads. rex starts terminals with
+    # the passwd shell (it ignores $SHELL and has no default-shell setting), so
+    # hand interactive rex terminals to fish. non-interactive `rex run -- cmd`
+    # still goes through dash -c, and nothing outside rex is affected
+    profileExtra = ''
+      if [ -n "$REX_BLOCK" ]; then
+        case $- in
+          *i*) exec ${pkgs.fish}/bin/fish --login ;;
+        esac
+      fi
+    '';
   };
 
   programs.claude-code = {
@@ -1040,6 +1051,10 @@ in
         set-option -g display-time 1000
       '';
   };
+
+  # personal rex server as a systemd user service; also enables programs.rex
+  # (terminfo + ssh fallback in ~/.ssh/config). needs linger, see configuration.nix
+  services.rex.enable = true;
 
   home.stateVersion = "25.05";
 }

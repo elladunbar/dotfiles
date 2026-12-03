@@ -86,6 +86,8 @@ in
   users.users.ella = {
     shell = pkgs.dash;
     isNormalUser = true;
+    # keep user services (the rex server) running without an active login
+    linger = true;
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
       # dogwood (MacBook Pro)
