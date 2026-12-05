@@ -32,6 +32,7 @@ in
     ./filesystems.nix
     ./headscale.nix
     ./lustrate.nix
+    ./upgrade-trial.nix
   ];
 
   # an IONOS VPS: 1 vCPU, 848 MiB of RAM, 10G virtio disk, legacy BIOS
