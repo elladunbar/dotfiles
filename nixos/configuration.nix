@@ -136,11 +136,23 @@ in
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
-      # post-quantum only, as on ubuntu (which allowed only sntrup761)
+      # pq hybrids first; curve25519 for clients without pq, like the rex
+      # iOS app. openssh clients still pick mlkem768x25519 (they list it
+      # first), and the signed handshake stops a forced downgrade
       KexAlgorithms = [
         "mlkem768x25519-sha256"
         "sntrup761x25519-sha512"
         "sntrup761x25519-sha512@openssh.com"
+        "curve25519-sha256"
+        "curve25519-sha256@libssh.org"
+      ];
+      # nixos defaults, then plain hmac-sha2-256 for clients without etm
+      # (the rex iOS app offers only that)
+      Macs = [
+        "hmac-sha2-512-etm@openssh.com"
+        "hmac-sha2-256-etm@openssh.com"
+        "umac-128-etm@openssh.com"
+        "hmac-sha2-256"
       ];
     };
   };
