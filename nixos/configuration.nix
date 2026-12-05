@@ -59,6 +59,7 @@ in
     ./mealie.nix
     ./minecraft.nix
     ./nginx.nix
+    ./pine-upgrade.nix
     ./sops.nix
     ./sunshine.nix
     ./syncthing.nix
