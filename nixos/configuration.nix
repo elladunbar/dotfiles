@@ -148,10 +148,18 @@ in
   users.users.root.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINUUvpOCggFO8tV0cvmD2dM/2yDLpKsZIcV4H13lXSgu ella@river-birch"
   ];
+  # dash logs in and runs scripts; fish is for interactive use, through tmux
+  # and rex terminals (home.nix)
+  environment.shells = with pkgs; [
+    dash
+  ];
   # no password is set here: users stay mutable, so set ella's (for sudo)
   # once with passwd as root after the install
   users.users.ella = {
+    shell = pkgs.dash;
     isNormalUser = true;
+    # keep user services (the rex server) running without an active login
+    linger = true;
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
       # dogwood (MacBook Pro)
