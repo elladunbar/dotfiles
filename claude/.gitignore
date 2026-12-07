@@ -14,3 +14,4 @@
 # User skills, but not ones synced down from claude.ai
 !skills/
 skills/synced/
+skills/.trash/
