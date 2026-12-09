@@ -27,3 +27,29 @@ rex.bind("ctrl+space>c", "client.tab.new")
 -- tmux defaults: next-window / previous-window
 rex.bind("ctrl+space>n", "client.tab.next")
 rex.bind("ctrl+space>p", "client.tab.previous")
+
+-- ctrl+hjkl moves between Rex panes, except in a pane running (n)vim,
+-- which gets the key so it can move between its own windows. At its edge, nvim calls
+-- `rex focus <dir>` (see nvim/lua/rex.lua).
+local vim_names = { vi = true, vim = true, nvim = true, view = true, vimdiff = true, nvimdiff = true }
+
+local function runs_vim(ctx)
+  local ok, p = pcall(rex.call, "block.method",
+    { session_id = ctx.session_id, block_id = ctx.block_id, method = "process" })
+  local fg = ok and p and p.foreground
+  if not fg then return false end
+  for _, path in ipairs{ fg.argv0 or "", fg.name or "" } do
+    -- "/nix/store/.../bin/.nvim-wrapped" -> "nvim"
+    local name = path:match("[^/]*$"):gsub("^[-.]+", ""):gsub("%-wrapped$", "")
+    if vim_names[name] then return true end
+  end
+  return false
+end
+
+for key, direction in pairs{ h = "left", j = "down", k = "up", l = "right" } do
+  rex.bind("ctrl+" .. key, function(ctx)
+    if not ctx.block_id or runs_vim(ctx) then return false end -- pass the key through
+    rex.call("session.focus_direction", { session_id = ctx.session_id, direction = direction })
+    return true
+  end)
+end
