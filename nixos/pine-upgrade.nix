@@ -60,8 +60,11 @@ in
       fi
 
       # pine fetches what it can from cache.nixos.org instead of receiving
-      # everything over river-birch's uplink
-      nix copy --to ssh-ng://root@pine --substitute-on-destination "$new"
+      # everything over river-birch's uplink. what's built here is unsigned,
+      # and root ssh already lets river-birch do anything on pine, so pine
+      # doesn't check signatures on what it receives
+      nix copy --to ssh-ng://root@pine --substitute-on-destination \
+        --no-check-sigs "$new"
       boot_id=$(pine cat /proc/sys/kernel/random/boot_id)
       pine upgrade-trial-start "$new"
 
