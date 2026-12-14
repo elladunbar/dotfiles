@@ -54,6 +54,12 @@ in
     "console=ttyS0,115200"
     "console=tty1"
   ];
+  # the screen is a qxl card, which also does plain vga, so the console stays
+  # in vga text mode (as in grub and early boot) without the qxl drm driver.
+  # that driver wedged after three days up: [TTM] Buffer eviction failed every
+  # 15s, then pid 1 hung on its lock while shutting down, so the reboot never
+  # happened and pine was down until a reset from the IONOS panel
+  boot.blacklistedKernelModules = [ "qxl" ];
   zramSwap.enable = true;
 
   # IONOS hands out both v4 (a /32 with an on-link gateway) and v6 over dhcp
