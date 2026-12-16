@@ -28,6 +28,26 @@ rex.bind("ctrl+space>c", "client.tab.new")
 rex.bind("ctrl+space>n", "client.tab.next")
 rex.bind("ctrl+space>p", "client.tab.previous")
 
+-- tmux default: copy-mode
+rex.bind("ctrl+space>[", "pane.copy_mode.enter")
+
+-- ctrl+shift+jk jumps between shell prompts (fish emits the prompt marks), like
+-- ctrl+hjkl moves between panes. Rex has no copy-mode-only bindings, so this is global.
+-- The prompt jump only scrolls the view, and copy mode has no prompt motion, so
+-- follow the jump with a move to the top of the screen, where the prompt lands.
+-- (rex.client.queue only works inside a rex.action's run, not a function binding.)
+for key, dir in pairs{ k = "previous", j = "next" } do
+  rex.action{
+    name  = "prompt_" .. dir,
+    title = "Jump to " .. dir .. " prompt, moving the copy mode cursor too",
+    run   = function(ctx, args)
+      rex.client.queue("client.prompt." .. dir, {})
+      rex.client.queue("pane.copy_mode.move", { to = "screen_top" })
+    end,
+  }
+  rex.bind("ctrl+shift+" .. key, "prompt_" .. dir)
+end
+
 -- ctrl+hjkl moves between Rex panes, except in a pane running (n)vim,
 -- which gets the key so it can move between its own windows. At its edge, nvim calls
 -- `rex focus <dir>` (see nvim/lua/rex.lua).
