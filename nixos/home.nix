@@ -214,7 +214,7 @@ in
             fish --no-config -c 'source $argv[1]
               for v in (set -n | string match -r "^fish_(?:pager_)?color_.*")
                 echo $v $$v
-              end' ${pkgs.vimPlugins.nightfox-nvim}/extra/$style/$style.fish
+              end' ${pkgs.vimPlugins.nightfox-nvim.src}/extra/$style/$style.fish
           done
         } > $out
       '';
