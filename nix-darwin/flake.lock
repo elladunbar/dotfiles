@@ -127,11 +127,11 @@
     "window-sweaters": {
       "flake": false,
       "locked": {
-        "lastModified": 1796331206,
-        "narHash": "sha256-wv/esrIzJkO8a5NzlA5piSOZomMxEBkZPhC2PkluSXA=",
+        "lastModified": 1797884359,
+        "narHash": "sha256-ASQBWRNJ51i7Ix5ns/EdEhEDsiPGE08NYy/L3lZRe+U=",
         "owner": "elladunbar",
         "repo": "window-sweaters",
-        "rev": "dd0de1b0e27fe9fa1c0e4f21d679502b558a8bd8",
+        "rev": "ac7dad88743bc184581199db2aacd81db25fd176",
         "type": "github"
       },
       "original": {

@@ -34,7 +34,23 @@ pkgs.writeShellScript "zen-work" ''
   mkdir -p "$app/Contents/Resources/distribution"
   echo '{"policies":{"DisableAppUpdate":true}}' > "$app/Contents/Resources/distribution/policies.json"
 
-  # Recolor the icon: Zen's #202020 background becomes UAB green (#1A5632), the rings stay cream
+  # macOS 26+ draws the icon from Assets.car: coral (0.969, 0.435, 0.325) behind white
+  # glass rings. Swap that one color for UAB green (#1A5632); it's stored as doubles
+  # widened from floats, so the same-size patch leaves the catalog's layout alone
+  if ! ${pkgs.perl}/bin/perl -0777 -pi -e '
+    BEGIN {
+      $old = pack("d<3", unpack("f<3", pack("f<3", 0.969, 0.435, 0.325)));
+      $new = pack("d<3", map { $_ / 255 } 0x1a, 0x56, 0x32);
+    }
+    $n = s/\Q$old\E/$new/g;
+    END { $? = $n == 1 ? 0 : 1 }
+  ' "$app/Contents/Resources/Assets.car"; then
+    echo "zen-work: Zen's icon color changed, falling back to the recolored firefox.icns" >&2
+    $plist -c 'Delete :CFBundleIconName' "$info" 2>/dev/null || true
+  fi
+
+  # Recolor the older flat icon too, which is what the fallback above shows: its
+  # #202020 background becomes UAB green, the rings stay cream
   /usr/bin/iconutil -c iconset -o "$tmp/icon.iconset" "$app/Contents/Resources/firefox.icns"
   for png in "$tmp"/icon.iconset/*.png; do
     ${pkgs.imagemagick}/bin/magick "$png" -channel RGB -level 12.5%,94.9% \
