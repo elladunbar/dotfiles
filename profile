@@ -39,5 +39,9 @@ export PATH
 
 # if STDIN is a tty, then run fish instead
 if test -t 0; then
+    # this one can open cloud-only files in Rex (see nix-darwin/flake.nix)
+    if test -x /etc/cloud-shell/fish; then
+        exec /etc/cloud-shell/fish
+    fi
     exec fish
 fi

@@ -109,6 +109,25 @@
           } > $out
         '';
 
+      # fish that can open cloud-only files (Box, iCloud) in Rex. launchd agents, such as
+      # Rex's server, may not download them by default, and every shell inherits that.
+      # Named fish so that Rex treats it as fish. Used by ~/.profile and Rex's startup command
+      environment.etc."cloud-shell/fish".source = "${pkgs.writeCBin "fish" ''
+        #include <stdio.h>
+        #include <sys/resource.h>
+        #include <unistd.h>
+
+        int main(int argc, char **argv) {
+          (void)argc;
+          if (setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
+                             IOPOL_MATERIALIZE_DATALESS_FILES_ON) != 0)
+            perror("cloud-shell: setiopolicy_np");
+          execv("${pkgs.fish}/bin/fish", argv); // keeps argv[0], so -fish is still a login shell
+          perror("cloud-shell: ${pkgs.fish}/bin/fish");
+          return 127;
+        }
+      ''}/bin/fish";
+
       # SDL with libusb for GameCube adapter in Whisky (DYLD_LIBRARY_PATH=/etc/whisky-sdl/lib)
       environment.etc.whisky-sdl.source =
         import ./whisky/sdl.nix { pkgs = nixpkgs-x86.legacyPackages.x86_64-darwin; };
