@@ -21,8 +21,11 @@ in
       server = {
         DOMAIN = "git.elladunbar.com";
         ROOT_URL = "https://${srv.DOMAIN}/";
+        # loopback only; nginx and the runner are the only clients
+        HTTP_ADDR = "127.0.0.1";
         HTTP_PORT = 3000;
-        LOCAL_ROOT_URL = "http://localhost:3000/";
+        # an ip, not "localhost", which also resolves to ::1 where nothing listens
+        LOCAL_ROOT_URL = "http://127.0.0.1:3000/";
       };
       service = {
         DISABLE_REGISTRATION = true;
@@ -48,6 +51,9 @@ in
       runner.labels = [
         "native:host"
       ];
+      # the cache server and proxy listen on every interface at random ports;
+      # host jobs keep their own caches in the runner's home anyway
+      cache.enabled = false;
       server.connections.default = {
         url = srv.LOCAL_ROOT_URL;
         # from /var/lib/gitea-runner/default/.runner of the original registration
