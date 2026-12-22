@@ -346,6 +346,24 @@
             UserName = "ella";
           };
         };
+        # Evict old package caches, just before the Saturday Nix cleanup
+        "cache-gc" = {
+          environment = { "HOME" = "/Users/ella"; };
+          serviceConfig = {
+            Program = "${pkgs.writeShellScript "cache-gc" ''
+              export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+              echo "== $(date)"
+              brew cleanup --prune=30
+              # uv's cache entries refer to each other, so never delete them by age
+              ${pkgs.uv}/bin/uv cache prune --cache-dir ${xdgVars.XDG_CACHE_HOME}/uv
+              find ${xdgVars.XDG_CACHE_HOME}/pip -type f -mtime +30 -delete
+            ''}";
+            StandardErrorPath = "/Users/ella/Library/Caches/org.nixos.cache-gc/cache-gc_error.log";
+            StandardOutPath = "/Users/ella/Library/Caches/org.nixos.cache-gc/cache-gc.log";
+            StartCalendarInterval = [ { Weekday = 6; Hour = 22; Minute = 30; } ];
+            UserName = "ella";
+          };
+        };
         "rclone-cloud" = {
           environment = { "HOME" = "/Users/ella"; };
           path = [
@@ -426,6 +444,15 @@
             StandardOutPath = "/Users/ella/Library/Caches/org.nixos.llama-cpp/llama-cpp.log";
             UserName = "ella";
           };
+        };
+        # The jobs themselves come from nix.gc and nix.optimise below
+        "nix-gc".serviceConfig = {
+          StandardErrorPath = "/var/log/nix-gc.log";
+          StandardOutPath = "/var/log/nix-gc.log";
+        };
+        "nix-optimise".serviceConfig = {
+          StandardErrorPath = "/var/log/nix-optimise.log";
+          StandardOutPath = "/var/log/nix-optimise.log";
         };
         "tailscaled" = {
           command = "tailscaled";
