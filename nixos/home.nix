@@ -83,6 +83,8 @@ in
     # still goes through dash -c, and nothing outside rex is affected
     profileExtra = ''
       if [ -n "$REX_BLOCK" ]; then
+        # Rex isn't SSH, so tell Pi to emit OSC 52 to reach the client clipboard
+        export PI_CLIPBOARD_OSC52=1
         case $- in
           *i*) exec ${pkgs.fish}/bin/fish --login ;;
         esac
