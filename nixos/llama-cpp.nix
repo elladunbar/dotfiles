@@ -38,6 +38,9 @@
           hf-file = "Qwen3.5-4B-UD-Q4_K_XL.gguf";
           chat-template-kwargs = "{\"enable_thinking\":true}";
           ctx-size = 32768;
+          cache-type-k = "f16";
+          cache-type-v = "f16";
+          ubatch-size = 1024;
           temp = 0.8;
           top-p = 0.95;
           top-k = 20;
@@ -125,5 +128,33 @@
         cudaSupport = true;
       }
     );
+  };
+
+  # Keep the GTX 1070 at P0 instead of P2 memory clocks during CUDA compute
+  # (sets CudaNoStablePerfLimit / 0x166c5e = 0). Read by the NVIDIA driver
+  # when llama-server/llama-bench starts.
+  environment.etc."nvidia/nvidia-application-profiles-rc.d/50-llama-cpp".text = builtins.toJSON {
+    rules = [
+      {
+        pattern = {
+          feature = "procname";
+          matches = "llama-server";
+        };
+        profile = [
+          "0x166c5e"
+          0
+        ];
+      }
+      {
+        pattern = {
+          feature = "procname";
+          matches = "llama-bench";
+        };
+        profile = [
+          "0x166c5e"
+          0
+        ];
+      }
+    ];
   };
 }
