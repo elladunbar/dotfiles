@@ -44,6 +44,8 @@ in
     "virtio_blk"
     "sr_mod"
   ];
+  # not the default lts kernel; pine has no zfs to hold it back
+  boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.loader.grub = {
     enable = true;
     # /boot is the cloud image's 913M partition
@@ -206,6 +208,7 @@ in
   ];
   documentation.enable = false;
 
+  nix.package = pkgs.nixVersions.latest;
   nix.settings = {
     experimental-features = [
       "nix-command"
