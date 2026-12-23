@@ -8,4 +8,6 @@
   sops.secrets.forgejo-admin-password = { };
   sops.secrets.forgejo-runner-token = { };
   sops.secrets.copyparty-ella-password = { };
+  # read by home-manager's activation, which runs as ella
+  sops.secrets.artificial-analysis-api-key.owner = "ella";
 }

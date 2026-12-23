@@ -11,6 +11,8 @@ let
   };
 in
 {
+  imports = [ ./pi-default-model.nix ];
+
   home.username = "ella";
   home.homeDirectory = "/home/ella";
 
