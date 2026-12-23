@@ -14,6 +14,12 @@
       url = "github:ryoppippi/nix-claude-code";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    pi = {
+      url = "github:earendil-works/pi/stable";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # only used for x86_64-darwin
+      inputs.nixpkgs-darwin-x64.follows = "nixpkgs";
+    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -29,6 +35,7 @@
       copyparty,
       home-manager,
       nix-claude-code,
+      pi,
       sops-nix,
       rex,
       ...
@@ -46,6 +53,7 @@
             nixpkgs.overlays = [
               copyparty.overlays.default
               nix-claude-code.overlays.default
+              pi.overlays.default
             ];
           })
           home-manager.nixosModules.home-manager

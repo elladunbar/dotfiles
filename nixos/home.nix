@@ -934,6 +934,14 @@ in
     ];
   };
 
+  # no `settings` here: declaring them makes settings.json read-only, and pi
+  # saves the default model there. logins live in auth.json in the same directory
+  programs.pi-coding-agent = {
+    enable = true;
+    package = pkgs.pi;
+    configDir = "${config.xdg.configHome}/pi/agent";
+  };
+
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;

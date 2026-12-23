@@ -92,6 +92,30 @@
         "type": "github"
       }
     },
+    "pi": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-darwin-x64": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797890021,
+        "narHash": "sha256-mpYCgSricM4sIPjjlb88CszuQAwZXpFoWERLAKnA3MI=",
+        "owner": "earendil-works",
+        "repo": "pi",
+        "rev": "968e93846beaa5c881d32ed95dd8b7be072e323f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "earendil-works",
+        "ref": "stable",
+        "repo": "pi",
+        "type": "github"
+      }
+    },
     "rex": {
       "inputs": {
         "nixpkgs": [
@@ -115,6 +139,7 @@
         "home-manager": "home-manager",
         "nix-claude-code": "nix-claude-code",
         "nixpkgs": "nixpkgs",
+        "pi": "pi",
         "rex": "rex",
         "sops-nix": "sops-nix"
       }
