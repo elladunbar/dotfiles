@@ -107,7 +107,7 @@ in
     browsh
     cachix
     ccache
-    clang-tools
+    llvmPackages_latest.clang-tools
     cmake
     dool
     foot
@@ -227,6 +227,7 @@ in
     + lanRules "ip6tables" "tcp" lanTCPPorts
     + lanRules "ip6tables" "udp" lanUDPPorts;
 
+  nix.package = pkgs.nixVersions.latest;
   nix.settings = {
     experimental-features = [
       "nix-command"

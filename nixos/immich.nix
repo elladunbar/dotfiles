@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 
 {
   nixpkgs.overlays = [
@@ -38,6 +38,11 @@
     "render"
     "video"
   ];
+
+  # pinned, as the default follows system.stateVersion. each major version has
+  # its own data directory, so changing this without migrating the data first
+  # starts immich on an empty database. immich 3.4 supports 14 through 19
+  services.postgresql.package = pkgs.postgresql_19;
 
   services.immich = {
     enable = true;

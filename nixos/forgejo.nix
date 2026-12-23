@@ -12,6 +12,8 @@ in
 {
   services.forgejo = {
     enable = true;
+    # the module defaults to forgejo-lts
+    package = pkgs.forgejo;
     database.type = "sqlite3";
     lfs.enable = true;
     settings = {

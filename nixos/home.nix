@@ -40,7 +40,7 @@ in
     fastfetch
 
     # scripting
-    python3
+    python315
 
     # networking tools
     nmap

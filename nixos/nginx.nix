@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   autheliaSettings = config.services.authelia.instances.main.settings;
   blueskyPdsSettings = config.services.bluesky-pds.settings;
@@ -43,6 +43,7 @@ in
 
   services.nginx = {
     enable = true;
+    package = pkgs.nginxMainline;
 
     # every vhost is reached through caddy on pine, which replaces any
     # client-sent X-Forwarded-For with just the client ip, so trust it
