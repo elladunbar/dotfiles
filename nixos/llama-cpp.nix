@@ -23,12 +23,21 @@
     enable = true;
     settings = {
       models-preset = (pkgs.formats.ini { }).generate "models-preset.ini" {
+        # Defaults in [*] can be overridden by individual model sections.
+        # Passing these as top-level CLI flags would silently override presets.
+        "*" = {
+          cache-type-k = "q8_0";
+          cache-type-v = "q8_0";
+        };
         "unsloth/gemma-4-E4B" = {
           hf-repo = "unsloth/gemma-4-E4B-it-qat-GGUF";
           hf-file = "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf";
           spec-type = "draft-mtp";
           spec-draft-n-max = 2;
           ctx-size = 32768;
+          cache-type-k = "f16";
+          cache-type-v = "f16";
+          ubatch-size = 1024;
           temp = 1.0;
           top-p = 0.95;
           top-k = 64;
@@ -40,7 +49,6 @@
           ctx-size = 32768;
           cache-type-k = "f16";
           cache-type-v = "f16";
-          ubatch-size = 1024;
           temp = 0.8;
           top-p = 0.95;
           top-k = 20;
@@ -75,12 +83,17 @@
           min-p = 0.0;
         };
         # Qwen3.5-9B fine-tuned by Xiaomi for coding and agentic work. Only 8 of
-        # its 32 layers use full attention, so the KV cache at 64k is ~1 GiB.
-        "bartowski/MiMo-V2.6-Distill-Qwen-9B" = {
-          hf-repo = "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF";
-          hf-file = "MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf";
+        # its 32 layers use full attention, so 128k context fits in 8 GiB VRAM
+        # with IQ4_XS and no mmproj. Includes MTP head for draft-mtp (~70% hit
+        # rate on code).
+        "nerun/MiMo-V2.6-Distill-Qwen-9B-i1-MTP-IQ4_XS" = {
+          hf-repo = "nerun/MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF";
+          hf-file = "MiMo-V2.6-Distill-Qwen-9B.i1-MTP-IQ4_XS.gguf";
           chat-template-kwargs = "{\"enable_thinking\":true}";
-          ctx-size = 65536;
+          spec-type = "draft-mtp";
+          spec-draft-n-max = 2;
+          no-mmproj = true;
+          ctx-size = 131072;
           temp = 0.6;
           top-p = 0.95;
           top-k = 20;
@@ -91,11 +104,17 @@
           hf-repo = "ggml-org/Kev-4B-GGUF";
           hf-file = "Kev-4B-Q8_0.gguf";
           spec-type = "none";
+          cache-type-k = "f16";
+          cache-type-v = "f16";
+          ubatch-size = 1024;
         };
         "ggml-org/lev" = {
           hf-repo = "ggml-org/lev-GGUF";
           hf-file = "lev-Q8_0.gguf";
           spec-type = "none";
+          cache-type-k = "f16";
+          cache-type-v = "f16";
+          ubatch-size = 1024;
         };
       };
       host = "127.0.0.1";
@@ -116,8 +135,6 @@
       load-mode = "none";
       parallel = 1;
       kv-unified = true;
-      cache-type-k = "q8_0";
-      cache-type-v = "q8_0";
       cache-type-k-draft = "f16";
       cache-type-v-draft = "f16";
       spec-default = true;
