@@ -6,14 +6,22 @@
   ...
 }:
 let
+  # only pick models from this provider, as `pi --list-models` shows it
+  provider = "github-copilot";
+
   # models never to pick, as provider/model the way `pi --list-models` shows
-  # them, e.g. "xiaomi/mimo-v2.6-pro-ultraspeed"
+  # them, e.g. "github-copilot/claude-haiku-4.5"
   exclude = [ ];
 
   # prices are weighted by the tokens pi used in this many days, once there are
-  # enough of them to be representative. until then, input and output count 3:1
+  # enough of them to be representative. until then, assume a typical agent
+  # session: 5% input, 94% cache read, 1% output
   usageDays = 90;
   minUsageTokens = 1000000;
+
+  # what one more point of intelligence is worth, in dollars per million tokens.
+  # higher picks stronger models, lower picks cheaper ones
+  dollarsPerPoint = 0.02;
 
   setDefaultModel = pkgs.writeShellApplication {
     name = "pi-set-default-model";
@@ -33,7 +41,8 @@ let
 
       # only lists models from providers that are signed in
       timeout 30 pi --list-models </dev/null |
-        awk 'NR > 1 && NF >= 2 { print $1 "/" $2 }' >"$tmp/available"
+        awk -v provider=${lib.escapeShellArg provider} \
+          'NR > 1 && NF >= 2 && $1 == provider { print $1 "/" $2 }' >"$tmp/available"
 
       # prices per million tokens. this also lists models the plan doesn't
       # include, so it can't replace --list-models
@@ -71,13 +80,13 @@ let
       # a model scored at several efforts counts with its best score.
       #
       # a model's price is what the recorded requests would have cost on it, per
-      # million tokens. the pick is the elbow of score against that price, on a
-      # linear scale: of the models that nothing as cheap beats, it's the one
-      # furthest above the straight line from the cheapest to the most capable.
-      # with no such bulge, it's the most capable
+      # million tokens. the pick has the highest value: its score, minus the
+      # points its price would have to buy at dollarsPerPoint. each value stands on
+      # its own, so other models coming or going never reorder the rest
       jq -s --rawfile available "$tmp/available" \
         --slurpfile costs "$tmp/costs" --slurpfile usage "$tmp/usage" \
-        --argjson exclude ${lib.escapeShellArg (builtins.toJSON exclude)} '
+        --argjson exclude ${lib.escapeShellArg (builtins.toJSON exclude)} \
+        --argjson dollarsPerPoint ${builtins.toJSON dollarsPerPoint} '
         def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-");
         def words: ascii_downcase | gsub("\\(.*?\\)"; "") | [scan("[a-z0-9.]+")] | sort;
         def tokens: .input + .output + .cacheRead + .cacheWrite;
@@ -92,7 +101,7 @@ let
         | ($total >= ${toString minUsageTokens}) as $measured
         | def price: . as $cost | if $cost == null then null
             elif $measured then ([ $usage[0][] | request_price($cost) ] | add) / $total
-            else (3 * $cost.input + $cost.output) / 4 end;
+            else 0.05 * $cost.input + 0.94 * $cost.cacheRead + 0.01 * $cost.output end;
         def percent($field): ($usage[0] | map(.[$field]) | add) * 1000 / $total | round / 10;
         [ .[].data[]
           | { slug: (.slug | slug), words: (.name | words),
@@ -103,27 +112,22 @@ let
             | (.model | slug) as $slug | (.model | words) as $words
             | .score = ([ $scored[] | select(.slug == $slug or .words == $words) | .score ] | max)
             | .price = ($costs[0][.ref] | price) ]
-        | map(select(.score != null and .price != null)) as $usable
-        | (reduce ($usable | sort_by(.price, -.score))[] as $m ([];
-            if length == 0 or $m.score > .[-1].score then . + [$m] else . end)) as $frontier
-        | (if ($frontier | length) < 3 then $frontier[-1] else
-            $frontier[0] as $a | $frontier[-1] as $b
-            | ($frontier | map(. + { bulge: ((.score - $a.score) / ($b.score - $a.score)
-                - (.price - $a.price) / ($b.price - $a.price)) }) | max_by(.bulge))
-            | if .bulge > 0.000001 then . else $b end
-          end) as $best
+        | (map(select(.score != null and .price != null)
+            | .value = .score - .price / $dollarsPerPoint)
+            | sort_by(-.value, .price)) as $usable
+        | $usable[0] as $best
         | { best: $best,
             basis: (if $measured then
                 "pi: prices weighted by \($total) tokens used in ${toString usageDays} days: \(percent("input"))% input, \(percent("cacheRead"))% cache read, \(percent("cacheWrite"))% cache write, \(percent("output"))% output"
-              else "pi: prices weighted 3:1 input to output, only \($total) tokens used in ${toString usageDays} days" end),
-            table: ($usable | sort_by(.price, -.score) | map(
-              "pi: \(if .ref == $best.ref then "*" else " " end) \(.score)  $\(.price * 1000 | round / 1000)/M  \(.ref)")),
+              else "pi: prices weighted 5% input, 94% cache read, 1% output, only \($total) tokens used in ${toString usageDays} days" end),
+            table: ($usable | map(
+              "pi: \(if .ref == $best.ref then "*" else " " end) value \(.value * 10 | round / 10)  score \(.score)  $\(.price * 1000 | round / 1000)/M  \(.ref)")),
             unusable: map(select(.score == null or .price == null) | .ref) }
       ' "$tmp"/page-*.json >"$tmp/result"
 
       jq -r '.basis, .table[], (.unusable | select(length > 0) | "pi: no score or price for \(join(", "))")' "$tmp/result"
       if ! jq -e '.best' "$tmp/result" >/dev/null; then
-        echo "pi: none of the available models has a score and a price" >&2
+        echo "pi: none of the available ${provider} models has a score and a price" >&2
         exit 1
       fi
 
@@ -135,14 +139,15 @@ let
         .defaultProvider = $result[0].best.provider | .defaultModel = $result[0].best.model
       ' "$settings" >"$new"
       mv "$new" "$settings"
-      jq -r '.best | "pi: default model is \(.ref), intelligence index \(.score), the elbow of score against price"' "$tmp/result"
+      jq -r --argjson dollarsPerPoint ${builtins.toJSON dollarsPerPoint} \
+        '.best | "pi: default model is \(.ref), intelligence index \(.score), the best value at $\($dollarsPerPoint) per point"' "$tmp/result"
     '';
   };
 in
 {
-  # on every switch, make pi's default the available model at the elbow of
-  # Artificial Analysis's Intelligence Index (https://artificialanalysis.ai)
-  # against price.
+  # on every switch, make pi's default the available GitHub Copilot model with the
+  # best value: Artificial Analysis's Intelligence Index
+  # (https://artificialanalysis.ai) minus what its price is worth in points.
   # this also runs at boot, maybe before the network is up. any failure keeps
   # the current default and never fails the activation
   home.activation.piDefaultModel = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
