@@ -13,6 +13,10 @@ let
   # them, e.g. "github-copilot/claude-haiku-4.5"
   exclude = [ ];
 
+  # never pick models served over these APIs, as `get_available_models` reports
+  # them (excludes Anthropic models, since Claude Code is already set up)
+  excludeApis = [ "anthropic-messages" ];
+
   # prices are weighted by the tokens pi used in this many days, once there are
   # enough of them to be representative. until then, assume a typical agent
   # session: 5% input, 94% cache read, 1% output
@@ -44,12 +48,12 @@ let
         awk -v provider=${lib.escapeShellArg provider} \
           'NR > 1 && NF >= 2 && $1 == provider { print $1 "/" $2 }' >"$tmp/available"
 
-      # prices per million tokens. this also lists models the plan doesn't
-      # include, so it can't replace --list-models
+      # prices per million tokens and APIs. this also lists models the plan
+      # doesn't include, so it can't replace --list-models
       echo '{"type":"get_available_models"}' |
         timeout 30 pi --mode rpc --no-session |
         jq -c 'select(.command == "get_available_models") | .data.models
-          | map({ key: "\(.provider)/\(.id)", value: .cost }) | from_entries' >"$tmp/costs"
+          | map({ key: "\(.provider)/\(.id)", value: { cost: .cost, api: .api } }) | from_entries' >"$tmp/costs"
 
       # the tokens of every request in pi's session files. forks copy their
       # parent's messages, so count each one once
@@ -86,6 +90,7 @@ let
       jq -s --rawfile available "$tmp/available" \
         --slurpfile costs "$tmp/costs" --slurpfile usage "$tmp/usage" \
         --argjson exclude ${lib.escapeShellArg (builtins.toJSON exclude)} \
+        --argjson excludeApis ${lib.escapeShellArg (builtins.toJSON excludeApis)} \
         --argjson dollarsPerPoint ${builtins.toJSON dollarsPerPoint} '
         def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-");
         def words: ascii_downcase | gsub("\\(.*?\\)"; "") | [scan("[a-z0-9.]+")] | sort;
@@ -108,10 +113,11 @@ let
               score: .evaluations.artificial_analysis_intelligence_index }
           | select(.score != null) ] as $scored
         | [ $available | split("\n")[] | select(. != "") | select(IN($exclude[]) | not)
+            | select(($costs[0][.].api // "") | IN($excludeApis[]) | not)
             | { ref: ., provider: sub("/.*"; ""), model: sub("^[^/]*/"; "") }
             | (.model | slug) as $slug | (.model | words) as $words
             | .score = ([ $scored[] | select(.slug == $slug or .words == $words) | .score ] | max)
-            | .price = ($costs[0][.ref] | price) ]
+            | .price = ($costs[0][.ref].cost | price) ]
         | (map(select(.score != null and .price != null)
             | .value = .score - .price / $dollarsPerPoint)
             | sort_by(-.value, .price)) as $usable
