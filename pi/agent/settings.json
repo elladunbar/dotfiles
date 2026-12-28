@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.4.0",
+  "lastChangelogVersion": "1.12.0",
   "theme": "light/dark",
   "compaction": {
     "enabled": true
@@ -18,12 +18,11 @@
   "editorPaddingX": 3,
   "transport": "sse",
   "collapseChangelog": true,
-  "packages": [
-    "npm:@rhedbull/pi-permissions",
-    "npm:@aliou/pi-guardrails",
-    "npm:pi-lens",
-    "npm:@juicesharp/rpiv-ask-user-question"
-  ],
+  "packages": [],
   "enableInstallTelemetry": true,
-  "hideThinkingBlock": false
+  "hideThinkingBlock": false,
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:@aliou/pi-guardrails\",\"scope\":\"user\"}": "0.24.0",
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.2"
+  }
 }
