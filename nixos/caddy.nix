@@ -79,6 +79,7 @@ in
       "auth.elladunbar.com" = proxy "${river-birch}:21443";
       "dav.elladunbar.com" = proxy "${river-birch}:22443";
       "recipes.elladunbar.com" = proxy "${river-birch}:23443";
+      "ai.elladunbar.com" = proxy "${river-birch}:24443";
 
       # headscale.nix
       "scale.elladunbar.com" = proxy "127.0.0.1:8080";
