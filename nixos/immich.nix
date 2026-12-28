@@ -7,8 +7,8 @@
       # provider references their host-side symbols unconditionally. With only
       # sm_61 (GTX 1070) the provider fails to load with an undefined
       # MoeGemmRunner symbol and immich falls back to a broken OpenVINO device.
-      # Compiling that library as compute_75 PTX supplies the symbols; immich
-      # never runs those kernels.
+      # Compiling that library (and its FP4 sibling, split out in 1.32) as
+      # compute_75 PTX supplies the symbols; immich never runs those kernels.
       #
       # nccl is only for multi-GPU, and the OpenVINO provider crashes on this
       # machine, so both are left out.
@@ -19,12 +19,24 @@
           openvinoSupport = false;
         }).overrideAttrs
           (old: {
+            # since 1.32 qmoe_offload.cc includes nvtx3/nvToolsExt.h even with
+            # NVTX profiling off, and nixpkgs doesn't provide it
+            buildInputs = old.buildInputs ++ [ final.cudaPackages.nvtx ];
+            # nixpkgs' postFixup calls remove-references-to without declaring it
+            nativeBuildInputs = old.nativeBuildInputs ++ [ final.removeReferencesTo ];
             postPatch = old.postPatch + ''
-              substituteInPlace cmake/onnxruntime_providers_cuda.cmake --replace-fail \
-                'onnxruntime_filter_cuda_archs(_ort_llm_cuda_architectures MIN_SM 75 EXCLUDE_SM120_REAL)' \
-                'onnxruntime_filter_cuda_archs(_ort_llm_cuda_architectures MIN_SM 75 EXCLUDE_SM120_REAL)
+              substituteInPlace cmake/onnxruntime_providers_cuda.cmake \
+                --replace-fail \
+                'onnxruntime_filter_cuda_archs(_ort_llm_cuda_architectures MIN_SM 75)' \
+                'onnxruntime_filter_cuda_archs(_ort_llm_cuda_architectures MIN_SM 75)
               if(NOT _ort_llm_cuda_architectures)
                 set(_ort_llm_cuda_architectures "75-virtual")
+              endif()' \
+                --replace-fail \
+                'onnxruntime_filter_cuda_archs(_ort_llm_fp4_cuda_architectures MIN_SM 75)' \
+                'onnxruntime_filter_cuda_archs(_ort_llm_fp4_cuda_architectures MIN_SM 75)
+              if(NOT _ort_llm_fp4_cuda_architectures)
+                set(_ort_llm_fp4_cuda_architectures "75-virtual")
               endif()'
             '';
           });
