@@ -149,7 +149,7 @@
         clang-tools
         claude-code
         cmake
-        colima
+        (colima.override { krunkit = null; }) # krunkit's gfxstream fails with clang 23 (nixpkgs#607201)
         dash
         docker
         dos2unix
