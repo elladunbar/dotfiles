@@ -6,8 +6,10 @@ in
   # root-owned: systemd reads the env file below before dropping to
   # open-webui's DynamicUser
   sops.secrets."open-webui/oidc-client-secret".sopsFile = ./secrets/sso.yaml;
+  sops.secrets.brave-search-api-key = { };
   sops.templates."open-webui.env".content = ''
     OAUTH_CLIENT_SECRET=${config.sops.placeholder."open-webui/oidc-client-secret"}
+    BRAVE_SEARCH_API_KEY=${config.sops.placeholder.brave-search-api-key}
   '';
 
   services.open-webui = {
@@ -33,6 +35,39 @@ in
       OPENAI_API_BASE_URL = "http://${llamacpp.host}:${toString llamacpp.port}/v1";
       OPENAI_API_KEY = "not-needed";
       BYPASS_MODEL_ACCESS_CONTROL = "true";
+
+      # keep Nix as the source of truth on restart instead of seeding the DB once
+      ENABLE_PERSISTENT_CONFIG = "false";
+
+      DEFAULT_MODELS = "unsloth/gemma-4-E4B";
+      DEFAULT_PROMPT_SUGGESTIONS = "[]";
+      # llama-cpp runs with parallel = 1; skip extra background generations
+      ENABLE_FOLLOW_UP_GENERATION = "false";
+      ENABLE_TAGS_GENERATION = "false";
+      # skip local CPU embeddings for uploads and search results
+      BYPASS_EMBEDDING_AND_RETRIEVAL = "true";
+      ENABLE_WEB_SEARCH = "true";
+      WEB_SEARCH_ENGINE = "brave_llm_context";
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "true";
+      DEFAULT_MODEL_PARAMS = builtins.toJSON {
+        system = ''
+          - Prioritize substance, clarity, and depth.
+          - Challenge all proposals, designs, and conclusions as hypotheses to be tested.
+          - Sharpen follow-up questions for precision, surfacing hidden assumptions, trade offs, and failure modes early.
+          - Default to terse, logically structured, information-dense responses unless detailed exploration is required.
+          - Skip unnecessary praise unless grounded in evidence.
+          - Explicitly acknowledge uncertainty when applicable.
+          - Always propose at least one alternative framing.
+          - Accept critical debate as normal and preferred.
+          - Treat all factual claims as provisional unless cited or clearly justified.
+          - Cite when appropriate.
+          - When citing, please tell me in-situ, including reference links.
+          - Acknowledge when claims rely on inference or incomplete information.
+          - Favor accuracy over sounding certain.
+          - Use a technical tone, but assume undergraduate level of comprehension.
+          - In situations where the conversation requires a trade-off between substance and clarity versus detail and depth, prompt me with an option to add more detail and depth.
+        '';
+      };
 
       # sso through authelia (see authelia.nix) is the only way in; only
       # members of the lldap group ai are let through, and members of admins
