@@ -11,7 +11,10 @@ let
   };
 in
 {
-  imports = [ ./pi-default-model.nix ];
+  imports = [
+    ./pi-default-model.nix
+    ./rex-agents.nix
+  ];
 
   home.username = "ella";
   home.homeDirectory = "/home/ella";
