@@ -8,6 +8,7 @@ let
   llamacppSettings = config.services.llama-cpp;
   lldapSettings = config.services.lldap.settings;
   mealieSettings = config.services.mealie;
+  openWebuiSettings = config.services.open-webui;
   syncthingSettings = config.services.syncthing;
 
   # "tcp://127.0.0.1:9091/" -> "http://127.0.0.1:9091"
@@ -119,6 +120,33 @@ in
           {
             addr = "100.64.0.5";
             port = 23443;
+          }
+        ];
+      };
+
+      "ai.elladunbar.com" = {
+        locations."/" = {
+          proxyPass = "http://${openWebuiSettings.host}:${toString openWebuiSettings.port}";
+          proxyWebsockets = true;
+          extraConfig =
+            # nginx
+            ''
+              proxy_set_header Host              $host;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_set_header X-Forwarded-For   $remote_addr;
+              proxy_set_header X-Real-IP         $remote_addr;
+
+              # stream llm responses without buffering, and allow long generations
+              proxy_buffering      off;
+              proxy_read_timeout   600s;
+              proxy_send_timeout   600s;
+              client_max_body_size 100M;
+            '';
+        };
+        listen = [
+          {
+            addr = "100.64.0.5";
+            port = 24443;
           }
         ];
       };

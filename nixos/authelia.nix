@@ -4,6 +4,7 @@ let
   lldapSettings = config.services.lldap.settings;
   immichDomain = config.services.immich.settings.server.externalDomain;
   mealieDomain = config.services.mealie.settings.BASE_URL;
+  openWebuiDomain = config.services.open-webui.environment.WEBUI_URL;
   smtp = config.programs.msmtp.accounts.default;
   secret = name: config.sops.secrets."authelia/${name}".path;
 
@@ -21,6 +22,7 @@ in
     "authelia/oidc-issuer-private-key".sopsFile = ./secrets/sso.yaml;
     "authelia/immich-client-digest".sopsFile = ./secrets/sso.yaml;
     "authelia/mealie-client-digest".sopsFile = ./secrets/sso.yaml;
+    "authelia/open-webui-client-digest".sopsFile = ./secrets/sso.yaml;
   };
 
   services.authelia.instances.main = {
@@ -92,14 +94,26 @@ in
 
       # immich creates an account for anyone it lets in (see immich.nix), so
       # only members of the lldap group photos are let through to it
-      identity_providers.oidc.authorization_policies.photos = {
-        default_policy = "deny";
-        rules = [
-          {
-            policy = "two_factor";
-            subject = "group:photos";
-          }
-        ];
+      identity_providers.oidc.authorization_policies = {
+        photos = {
+          default_policy = "deny";
+          rules = [
+            {
+              policy = "two_factor";
+              subject = "group:photos";
+            }
+          ];
+        };
+        # only members of the lldap group ai can access open-webui
+        ai = {
+          default_policy = "deny";
+          rules = [
+            {
+              policy = "two_factor";
+              subject = "group:ai";
+            }
+          ];
+        };
       };
 
       identity_providers.oidc.clients = [
@@ -149,6 +163,27 @@ in
           userinfo_signed_response_alg = "none";
           token_endpoint_auth_method = "client_secret_basic";
         }
+        {
+          client_id = "open-webui";
+          client_name = "Open WebUI";
+          client_secret = credential "open-webui-client-digest";
+          public = false;
+          authorization_policy = "ai";
+          require_pkce = false;
+          redirect_uris = [ "${openWebuiDomain}/oauth/oidc/callback" ];
+          # groups gates access to ai and maps admins to the admin role
+          scopes = [
+            "openid"
+            "profile"
+            "email"
+            "groups"
+          ];
+          response_types = [ "code" ];
+          grant_types = [ "authorization_code" ];
+          access_token_signed_response_alg = "none";
+          userinfo_signed_response_alg = "none";
+          token_endpoint_auth_method = "client_secret_basic";
+        }
       ];
     };
   };
@@ -161,6 +196,7 @@ in
       "ldap-password:${config.sops.secrets."lldap/admin-password".path}"
       "immich-client-digest:${secret "immich-client-digest"}"
       "mealie-client-digest:${secret "mealie-client-digest"}"
+      "open-webui-client-digest:${secret "open-webui-client-digest"}"
       "smtp-password:${config.sops.secrets.smtp-password.path}"
     ];
   };

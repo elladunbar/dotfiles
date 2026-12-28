@@ -59,6 +59,7 @@ in
     ./mealie.nix
     ./minecraft.nix
     ./nginx.nix
+    ./open-webui.nix
     ./pine-upgrade.nix
     ./sops.nix
     ./sunshine.nix
@@ -168,6 +169,30 @@ in
           });
         };
       };
+      # sqlalchemy 2.1.10 triggers a DependencyConflict (< 2.1.0) in
+      # opentelemetry-instrumentation-sqlalchemy 0.64b0's tests
+      pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+        (pyFinal: pyPrev: {
+          opentelemetry-instrumentation-sqlalchemy =
+            pyPrev.opentelemetry-instrumentation-sqlalchemy.overridePythonAttrs
+              (oldAttrs: {
+                doCheck = false;
+                pythonRelaxDeps = [ "sqlalchemy" ];
+              });
+          # fastapi 0.162.0 produces extra spans in
+          # opentelemetry-instrumentation-fastapi 0.64b0's tests
+          opentelemetry-instrumentation-fastapi =
+            pyPrev.opentelemetry-instrumentation-fastapi.overridePythonAttrs
+              (oldAttrs: {
+                doCheck = false;
+              });
+          # pytest-xdist 3.8.0 crashes with KeyError on pytest 9.2.0 in
+          # chromadb 1.5.9's checkPhase
+          chromadb = pyPrev.chromadb.overridePythonAttrs (oldAttrs: {
+            doCheck = false;
+          });
+        })
+      ];
     })
   ];
 
