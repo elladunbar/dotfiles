@@ -64,6 +64,7 @@ in
     ./sops.nix
     ./sunshine.nix
     ./syncthing.nix
+    ./twitter-likes-gallery.nix
     ./twitter-likes.nix
     ./zfs.nix
   ];

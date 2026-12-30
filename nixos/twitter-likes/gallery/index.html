@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Likes</title>
+<link rel="stylesheet" href="/style.css">
+<header>
+  <input id="q" type="search" placeholder="Search likes" aria-label="Search likes" autocomplete="off" spellcheck="false">
+  <select id="kind" aria-label="Type">
+    <option value="">Everything</option><option value="photos">Photos</option><option value="text">Text only</option>
+    <option value="video">Videos and GIFs</option><option value="gone">No longer on X</option>
+  </select>
+  <select id="year" aria-label="Year posted"><option value="">Any year</option></select>
+  <select id="sort" aria-label="Order">
+    <option value="">Recently liked</option><option value="newest">Newest tweets</option><option value="oldest">Oldest tweets</option>
+  </select>
+  <output id="count"></output>
+</header>
+<main id="grid"></main>
+<p id="note" role="status"></p>
+<div id="more"></div>
+<dialog id="view" aria-label="Liked tweet">
+  <div id="photos"></div>
+  <aside><p id="text"></p><p id="meta"></p>
+    <nav><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button>
+    <button id="close" type="button">Close</button></nav></aside>
+</dialog>
+<script src="/app.js" defer></script>
+</html>
