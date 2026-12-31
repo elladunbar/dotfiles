@@ -144,10 +144,12 @@ in
   # open-webui's DynamicUser
   sops.secrets."open-webui/oidc-client-secret".sopsFile = ./secrets/sso.yaml;
   sops.secrets."open-webui/api-key" = { };
+  sops.secrets."open-webui/openrouter-api-key" = { };
   sops.secrets.brave-search-api-key = { };
   sops.templates."open-webui.env".content = ''
     OAUTH_CLIENT_SECRET=${config.sops.placeholder."open-webui/oidc-client-secret"}
     BRAVE_SEARCH_API_KEY=${config.sops.placeholder.brave-search-api-key}
+    OPENAI_API_KEYS=not-needed;${config.sops.placeholder."open-webui/openrouter-api-key"}
   '';
 
   services.open-webui = {
@@ -170,8 +172,7 @@ in
       # group:ai automatically (access is already gated by authelia)
       ENABLE_OLLAMA_API = "false";
       ENABLE_OPENAI_API = "true";
-      OPENAI_API_BASE_URL = "http://${llamacpp.host}:${toString llamacpp.port}/v1";
-      OPENAI_API_KEY = "not-needed";
+      OPENAI_API_BASE_URLS = "http://${llamacpp.host}:${toString llamacpp.port}/v1;https://openrouter.ai/api/v1";
       BYPASS_MODEL_ACCESS_CONTROL = "true";
 
       # keep Nix as the source of truth on restart instead of seeding the DB once
