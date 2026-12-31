@@ -1,11 +1,149 @@
-{ config, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 let
   llamacpp = config.services.llama-cpp.settings;
+  openWebui = config.services.open-webui;
+  openWebuiBaseUrl = "http://${openWebui.host}:${toString openWebui.port}";
+
+  skillsToSync = [
+    {
+      id = "socratic-tutor";
+      path = "${inputs.agent-skills}/socratic-tutor/SKILL.md";
+    }
+  ];
+
+  skillsManifest = pkgs.writeText "open-webui-skills.json" (builtins.toJSON skillsToSync);
+
+  syncOpenWebuiSkills = pkgs.writers.writePython3Bin "sync-open-webui-skills"
+    {
+      libraries = [ pkgs.python3Packages.pyyaml ];
+    }
+    ''
+      import json
+      import os
+      import re
+      import time
+      import urllib.error
+      import urllib.request
+      import yaml
+
+      BASE_URL = "${openWebuiBaseUrl}"
+      SKILLS_MANIFEST = (
+          "${skillsManifest}"
+      )
+      PUBLIC_READ_GRANTS = [
+          {"principal_type": "user", "principal_id": "*", "permission": "read"}
+      ]
+
+
+      def wait_for_server(timeout=60):
+          deadline = time.time() + timeout
+          health_url = f"{BASE_URL}/health"
+          while time.time() < deadline:
+              try:
+                  with urllib.request.urlopen(health_url, timeout=2) as resp:
+                      if resp.status == 200:
+                          return
+              except Exception:
+                  pass
+              time.sleep(1)
+          raise RuntimeError(
+              f"Open WebUI did not become healthy at {BASE_URL} within {timeout}s"
+          )
+
+
+      def api_request(method, path, api_key, payload=None):
+          data = (
+              json.dumps(payload).encode("utf-8") if payload is not None else None
+          )
+          headers = {
+              "Authorization": f"Bearer {api_key}",
+              "Content-Type": "application/json",
+          }
+          req = urllib.request.Request(
+              f"{BASE_URL}{path}", data=data, headers=headers, method=method
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  body = resp.read().decode("utf-8")
+                  return resp.status, json.loads(body) if body else None
+          except urllib.error.HTTPError as err:
+              body = err.read().decode("utf-8", errors="replace")
+              if err.code == 404:
+                  return 404, None
+              raise RuntimeError(
+                  f"{method} {path} failed with HTTP {err.code}: {body}"
+              ) from err
+
+
+      def parse_skill_md(path):
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+          match = re.match(r"^---\n(.*?)\n---\n", content, re.DOTALL)
+          if not match:
+              raise ValueError(f"Missing YAML frontmatter in {path}")
+          meta = yaml.safe_load(match.group(1)) or {}
+          return meta["name"], meta.get("description"), content
+
+
+      def main():
+          key_file = os.environ["OPEN_WEBUI_API_KEY_FILE"]
+          with open(key_file, "r", encoding="utf-8") as f:
+              api_key = f.read().strip()
+
+          with open(SKILLS_MANIFEST, "r", encoding="utf-8") as f:
+              skills = json.load(f)
+
+          wait_for_server()
+
+          for skill in skills:
+              skill_id = skill["id"]
+              name, description, content = parse_skill_md(skill["path"])
+              status, _ = api_request(
+                  "GET", f"/api/v1/skills/id/{skill_id}", api_key
+              )
+
+              payload = {
+                  "id": skill_id,
+                  "name": name,
+                  "description": description,
+                  "content": content,
+                  "is_active": True,
+              }
+
+              if status == 404:
+                  payload["access_grants"] = PUBLIC_READ_GRANTS
+                  api_request("POST", "/api/v1/skills/create", api_key, payload)
+                  print(f"Created skill {skill_id}")
+              else:
+                  api_request(
+                      "POST",
+                      f"/api/v1/skills/id/{skill_id}/update",
+                      api_key,
+                      payload,
+                  )
+                  api_request(
+                      "POST",
+                      f"/api/v1/skills/id/{skill_id}/access/update",
+                      api_key,
+                      {"access_grants": PUBLIC_READ_GRANTS},
+                  )
+                  print(f"Synced skill {skill_id}")
+
+
+      if __name__ == "__main__":
+          main()
+    '';
 in
 {
   # root-owned: systemd reads the env file below before dropping to
   # open-webui's DynamicUser
   sops.secrets."open-webui/oidc-client-secret".sopsFile = ./secrets/sso.yaml;
+  sops.secrets."open-webui/api-key" = { };
   sops.secrets.brave-search-api-key = { };
   sops.templates."open-webui.env".content = ''
     OAUTH_CLIENT_SECRET=${config.sops.placeholder."open-webui/oidc-client-secret"}
@@ -38,6 +176,9 @@ in
 
       # keep Nix as the source of truth on restart instead of seeding the DB once
       ENABLE_PERSISTENT_CONFIG = "false";
+
+      # allow admin API keys (non-admins remain blocked by default)
+      ENABLE_API_KEYS = "true";
 
       DEFAULT_MODELS = "unsloth/gemma-4-E4B";
       DEFAULT_PROMPT_SUGGESTIONS = "[]";
@@ -84,6 +225,19 @@ in
       OAUTH_ROLES_CLAIM = "groups";
       OAUTH_ALLOWED_ROLES = "ai";
       OAUTH_ADMIN_ROLES = "admins";
+    };
+  };
+
+  systemd.services.open-webui-sync-skills = {
+    description = "Sync declarative skills into Open WebUI";
+    after = [ "open-webui.service" ];
+    requires = [ "open-webui.service" ];
+    wantedBy = [ "multi-user.target" ];
+    restartTriggers = [ syncOpenWebuiSkills ];
+    environment.OPEN_WEBUI_API_KEY_FILE = config.sops.secrets."open-webui/api-key".path;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${syncOpenWebuiSkills}/bin/sync-open-webui-skills";
     };
   };
 }

@@ -28,6 +28,10 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    agent-skills = {
+      url = "github:janestreet/agent_skills";
+      flake = false;
+    };
   };
   outputs =
     {
@@ -39,13 +43,14 @@
       sops-nix,
       rex,
       ...
-    }:
+    }@inputs:
     let
       system = "x86_64-linux";
     in
     {
       nixosConfigurations.river-birch = nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs = { inherit inputs; };
         modules = [
           ./configuration.nix
           copyparty.nixosModules.default
