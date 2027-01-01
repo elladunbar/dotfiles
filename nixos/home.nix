@@ -12,6 +12,7 @@ let
 in
 {
   imports = [
+    ./amethyst.nix
     ./pi-default-model.nix
     ./rex-agents.nix
   ];
