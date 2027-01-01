@@ -18,6 +18,41 @@ let
     ln -s ${dash} $out/bin/sh
   '';
 
+  # stopped for the length of a stream (see streaming-mode below), to leave
+  # memory for the game
+  pausedServices = [
+    "llama-cpp"
+    "immich-machine-learning"
+    "immich-server"
+    "mealie"
+    "open-webui"
+  ];
+  pausedUnits = map (name: "${name}.service") pausedServices;
+
+  # ARC limit during a stream. by default it can take most of this machine's 8G
+  streamingArcMax = 1024 * 1024 * 1024;
+  arcMax = "/sys/module/zfs/parameters/zfs_arc_max";
+  streamingFlag = "/run/streaming-mode";
+
+  # the flag file holds the ARC limit to go back to: zfs_arc_max can't be set
+  # back to 0 (automatic) while zfs is loaded. lowering the limit doesn't shrink
+  # the ARC by itself either, dropping the slab caches does
+  enterStreamingMode = pkgs.writers.writeDash "enter-streaming-mode" ''
+    ${lib.getExe pkgs.gawk} '$1 == "c_max" { print $3 }' /proc/spl/kstat/zfs/arcstats > ${streamingFlag}
+    # wait for llama.cpp, so the GPU is free before the stream starts
+    ${systemctl} stop llama-cpp.service
+    ${systemctl} stop --no-block ${toString pausedUnits}
+    echo ${toString streamingArcMax} > ${arcMax}
+    echo 2 > /proc/sys/vm/drop_caches
+  '';
+  leaveStreamingMode = pkgs.writers.writeDash "leave-streaming-mode" ''
+    if [ -s ${streamingFlag} ]; then
+      ${pkgs.coreutils}/bin/cat ${streamingFlag} > ${arcMax}
+    fi
+    ${pkgs.coreutils}/bin/rm -f ${streamingFlag}
+    ${systemctl} start --no-block ${toString pausedUnits}
+  '';
+
   swayConfig = pkgs.writeText "sway-headless.conf" ''
     # placeholder until the first client connects; see global_prep_cmd
     output HEADLESS-1 mode --custom 1920x1080@60Hz
@@ -104,10 +139,10 @@ in
           do = "${dash} -c \"${swaymsg} -- output HEADLESS-1 mode --custom \${SUNSHINE_CLIENT_WIDTH}x\${SUNSHINE_CLIENT_HEIGHT}@\${SUNSHINE_CLIENT_FPS}Hz\"";
           undo = "";
         }
-        # keep llama.cpp off the GPU for the length of the stream
+        # free up the GPU and memory for the length of the stream
         {
-          do = "${systemctl} start llama-cpp-paused.service";
-          undo = "${systemctl} stop llama-cpp-paused.service";
+          do = "${systemctl} start streaming-mode.service";
+          undo = "${systemctl} stop streaming-mode.service";
         }
       ];
     };
@@ -128,40 +163,41 @@ in
     bindsTo = [ "sway-headless.service" ];
     after = [ "sway-headless.service" ];
     wantedBy = [ "sway-headless.service" ];
-    # if Sunshine dies mid-stream the undo above never runs, so bring
-    # llama.cpp back here too
-    serviceConfig.ExecStopPost = "-${systemctl} stop llama-cpp-paused.service";
+    # if Sunshine dies mid-stream the undo above never runs, so leave
+    # streaming mode here too
+    serviceConfig.ExecStopPost = "-${systemctl} stop streaming-mode.service";
   };
 
-  # Active while a stream runs: starting it stops llama.cpp, stopping it starts
-  # llama.cpp again. The flag file keeps anything else (a request can't, but a
-  # nixos switch could) from starting llama.cpp in the meantime; /run is
-  # cleared at boot, so a reboot mid-stream can't leave it stuck off
-  systemd.services.llama-cpp-paused = {
-    description = "Keep llama.cpp stopped while Sunshine streams";
-    # a switch mid-stream would otherwise restart this and bounce llama.cpp
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = [
-        "${pkgs.coreutils}/bin/touch /run/llama-cpp-paused"
-        "${systemctl} stop llama-cpp.service"
-      ];
-      ExecStop = [
-        "${pkgs.coreutils}/bin/rm -f /run/llama-cpp-paused"
-        "${systemctl} start llama-cpp.service"
-      ];
-    };
-  };
-  systemd.services.llama-cpp.unitConfig.ConditionPathExists = "!/run/llama-cpp-paused";
+  # Active while a stream runs: starting it stops pausedServices and shrinks the
+  # ARC, stopping it undoes both. The flag file keeps anything else (a request
+  # can't, but a nixos switch could) from starting them in the meantime; /run is
+  # cleared at boot, so a reboot mid-stream can't leave them stuck off
+  systemd.services = lib.mkMerge [
+    {
+      streaming-mode = {
+        description = "Free up memory and the GPU while Sunshine streams";
+        # a switch mid-stream would otherwise restart this and bounce everything
+        restartIfChanged = false;
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = enterStreamingMode;
+          # unlike ExecStop, this also runs if ExecStart fails
+          ExecStopPost = leaveStreamingMode;
+        };
+      };
+    }
+    (lib.genAttrs pausedServices (_: {
+      unitConfig.ConditionPathExists = "!${streamingFlag}";
+    }))
+  ];
 
   # Sunshine runs as ella's user service, so let ella (and only for this
   # unit) start and stop it over the system bus without a password
   security.polkit.extraConfig = ''
     polkit.addRule(function (action, subject) {
       if (action.id == "org.freedesktop.systemd1.manage-units" &&
-          action.lookup("unit") == "llama-cpp-paused.service" &&
+          action.lookup("unit") == "streaming-mode.service" &&
           subject.user == "ella") {
         var verb = action.lookup("verb");
         if (verb == "start" || verb == "stop") {
