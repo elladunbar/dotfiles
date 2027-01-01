@@ -139,6 +139,12 @@ in
         type = "ed25519";
         path = "/etc/ssh/ssh_host_ed25519_key";
       }
+      # pq hybrid, generated on first start, like river-birch's. the ed25519
+      # key stays for clients without it, and for known_hosts
+      {
+        type = "mldsa44-ed25519";
+        path = "/etc/ssh/ssh_host_mldsa44_ed25519_key";
+      }
     ];
     settings = {
       # root logs in with river-birch's key only, to deploy
