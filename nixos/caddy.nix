@@ -15,6 +15,12 @@ in
   services.caddy = {
     enable = true;
 
+    # the default is p256, which nist disallows after 2027. certificates
+    # already issued keep their p256 keys until they renew
+    globalConfig = ''
+      key_type p384
+    '';
+
     # was /etc/caddy/shibboleth on ubuntu. browsers get a 418 that sets a
     # cookie and reloads; git, git-lfs and forgejo runners get through without
     # one. extraConfig lands ahead of the vhosts, so they can import it
