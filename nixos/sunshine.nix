@@ -182,5 +182,10 @@ in
   };
   security.rtkit.enable = true;
 
-  programs.steam.enable = true;
+  programs.steam = {
+    enable = true;
+    # shows up in Steam as plain "GE-Proton" whatever its version, so picking it
+    # as the default under Settings > Compatibility survives updates
+    extraCompatPackages = [ pkgs.proton-ge-bin ];
+  };
 }
